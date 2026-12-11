@@ -1,0 +1,11 @@
+name: C core tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run core.c tests (with sanitizers)
+        run: |
+          gcc -Wall -Wextra -fsanitize=address,undefined -DTEST core.c -o t
+          ./t
