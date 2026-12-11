@@ -1,0 +1,428 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[margin=.5in]{geometry}
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage[table]{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{black!5},
+    columns=fullflexible,
+    keepspaces=true
+}
+
+\titleformat{\chapter}[hang]{\normalfont\huge\bfseries}{\thechapter}{18pt}{\Huge}
+
+\begin{document}
+\input{title/title.tex}
+
+% ---------------- TABLE OF CONTENTS ----------------
+\tableofcontents
+\newpage
+
+% ==================================================
+\chapter{Introduction}
+
+\section{Overview}
+PathGuard is a browser based tower defense game made for the Algorithm Lab course. In the game, enemies start from a spawn point on the left side of a grid and try to reach the player's base on the right side. The player cannot control the enemies directly. Instead, the player builds \textbf{walls} and \textbf{towers} on the grid to change the map. Every enemy finds the cheapest route to the base by itself using \textbf{Dijkstra's shortest path algorithm}, so when the player changes the map, the enemies automatically choose a new route.
+
+The grid is treated as a weighted graph, where every cell is a node and every cell is connected to its four neighbours. A normal cell has cost 1, a wall cell is blocked, and the cells around a tower have a higher cost. The player wins by surviving eight waves of enemies without losing all ten base health points. The game is built with HTML, CSS, JavaScript (Canvas) for the user interface and game loop, and the core graph logic is also written in C (\texttt{core.c}) and tested separately. The game is a static web page, so it can be uploaded to a free hosting service and played in any browser.
+
+\section{Motivation}
+In our Algorithm Lab course we learned graph algorithms like BFS, DFS and Dijkstra, but most of the time we only run them on small examples on paper or in the console. It is hard to \emph{see} how an algorithm behaves when the input changes. We also noticed that many of our friends were building similar projects, so we wanted to make something different, interesting and easy to explain. A game is a good choice because the player gives a new input every time he places a wall, and the algorithm answers immediately by changing the path. By playing the game, a person can understand how edge weights affect the shortest path, even without reading any theory.
+
+\section{Problem Definition}
+
+\subsection{Problem Statement}
+Learning shortest path algorithms from textbooks is often boring and difficult for students, because the algorithm runs hidden inside the code and the result is only a number or a list. There is a need for an interactive and entertaining application which shows the algorithm working on a real problem. At the same time, such an application must solve some technical problems correctly: the shortest path must be recalculated every time the map changes, the player must never be able to block the whole route, an enemy must never get trapped inside walls, and a wave must never get stuck because of a missing path. This project solves these problems by modelling the game map as a weighted graph and using Dijkstra's algorithm with a binary min-heap to find the cheapest route in real time.
+
+% The two sub-sections below are taken from the course template. Add your own CEP and CEA images here
+% before submission, for example:
+% \subsection{Complex Engineering Problem (CEP)}
+% \begin{figure}[H]\centering\includegraphics[width=1.1\textwidth]{Figures/1 ppl.png}\end{figure}
+% \subsection{Complex Engineering Activities (CEA)}
+% \begin{figure}[H]\centering\includegraphics[width=1.1\textwidth]{Figures/2 ppl.png}\end{figure}
+
+\newpage
+\section{Design Goals/Objectives}
+\begin{itemize}[nosep]
+    \item To build an interactive game which uses Dijkstra's algorithm as its main game mechanic.
+    \item To use a binary min-heap (priority queue) so that the shortest path is found quickly in every frame of the game.
+    \item To let the player change the graph by placing walls and towers, and to recalculate the path after every change.
+    \item To make sure the player can never block the route completely and never trap an enemy.
+    \item To show the working of the algorithm visually with an \textbf{Algorithm View} mode.
+    \item To make the interface user friendly, attractive and usable on desktop, tablet and mobile.
+    \item To write the core logic in C, test it properly, and also test the complete game in a browser.
+\end{itemize}
+
+\section{Application}
+PathGuard can be used as a learning tool in a classroom to explain weighted graphs, shortest paths and priority queues in a practical way. A teacher can place a tower and show students how the cost around it changes and how the path moves to another route. It can also be played just for fun as a small strategy game. Because it is only one HTML file with no server or database, it can be hosted on any free web hosting and opened from a phone or a laptop without installing anything.
+
+% ==================================================
+\chapter{Design, Development and Implementation of the Project}
+
+\section{Introduction}
+The project was developed step by step. First we decided the game idea and the rules, then we modelled the map as a graph and wrote the algorithm in C and tested it on the console. After that the same logic was written in JavaScript and connected with an HTML canvas to draw the grid, enemies and towers. At the end we tested the whole game, found some bugs and fixed them. The final project has three main parts:
+\begin{itemize}[nosep]
+    \item \texttt{index.html} -- the complete game (page layout, styling, game logic and drawing).
+    \item \texttt{core.c} -- the C implementation of the graph, min-heap, Dijkstra and placement rules, with a built-in test mode.
+    \item \texttt{tests/test\_game.py} -- automatic browser tests.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.7cm,
+    box/.style={draw, rounded corners, align=center, minimum width=3.3cm, minimum height=0.95cm, fill=blue!8, font=\small},
+    arr/.style={-{Stealth[length=2.5mm]}, thick}]
+\node[box] (a) {Player input\\(click / tap / keys)};
+\node[box, right=of a] (b) {Placement rules\\(walls, towers, coins)};
+\node[box, right=of b] (c) {Cost grid\\(rebuild costs)};
+\node[box, below=of c] (d) {Dijkstra + min-heap\\(shortest path)};
+\node[box, left=of d] (e) {Enemy movement\\(follow the path)};
+\node[box, left=of e] (f) {Towers shoot,\\waves, coins};
+\node[box, below=of e] (g) {Canvas drawing\\and result screens};
+\draw[arr] (a) -- (b);
+\draw[arr] (b) -- (c);
+\draw[arr] (c) -- (d);
+\draw[arr] (d) -- (e);
+\draw[arr] (e) -- (f);
+\draw[arr] (e) -- (g);
+\end{tikzpicture}
+\caption{Overall flow of the game}
+\end{figure}
+
+\section{System Configuration}
+The fixed settings of the game are listed below.
+\begin{itemize}[nosep]
+    \item \textbf{Grid:} 20 columns $\times$ 12 rows, so there are $V = 240$ nodes. Each cell is connected to its up, down, left and right neighbour.
+    \item \textbf{Spawn and Base:} Spawn is at the left side (column 0, row 5) and Base is at the right side (column 19, row 5).
+    \item \textbf{Start values:} 60 coins, 10 base HP, and 8 waves in total.
+    \item \textbf{Prices:} Wall costs 5 coins and Tower costs 20 coins. Removing is free.
+    \item \textbf{Rewards:} 3 coins for every enemy killed and 10 coins when a wave is cleared.
+    \item \textbf{Tower:} range of 3.2 cells, one shot every 0.55 seconds, 1 damage per shot, and it always attacks the nearest enemy in range.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|L{5.2cm}|L{3.2cm}|L{6.2cm}|}
+\hline
+\rowcolor[gray]{0.85}
+\textbf{Cell type} & \textbf{Movement cost} & \textbf{Meaning} \\
+\hline
+Normal cell & 1 & Enemy can walk normally \\
+\hline
+Wall & Blocked (999) & Enemy cannot enter \\
+\hline
+Tower cell & 1 & Enemy can walk over it \\
+\hline
+Cell next to a tower (8 neighbours) & +3 per tower & Costly, so enemies try to avoid it \\
+\hline
+\end{tabular}
+\caption{Cost model of the grid}
+\end{table}
+
+\section{Project Details}
+The main parts of the project are explained below.
+
+\begin{enumerate}
+    \item \textbf{Graph / Grid Module}
+    \begin{itemize}[nosep]
+        \item Two arrays store the map: \texttt{walls} (which cells are blocked) and \texttt{tower} (list of towers).
+        \item The function \texttt{rebuild()} creates the \texttt{cost} grid again from walls and towers. It is called after every change of the map.
+    \end{itemize}
+
+    \item \textbf{Dijkstra and Min-Heap Module}
+    \begin{itemize}[nosep]
+        \item A binary min-heap is used as the priority queue. It always gives the cell with the smallest distance.
+        \item \texttt{dijkstra()} returns the cost and the full path from a start cell to a target cell. It stops early when the target cell is settled.
+    \end{itemize}
+
+    \item \textbf{Placement Rules Module}
+    \begin{itemize}[nosep]
+        \item The function \texttt{build()} checks the click position, the selected tool, the coins and the cell state before changing the map.
+        \item A wall is rejected if it is on Spawn or Base, on an used cell, on or in front of an enemy, or if it blocks the route of Spawn or of any active enemy.
+    \end{itemize}
+
+    \item \textbf{Wave and Enemy Module}
+    \begin{itemize}[nosep]
+        \item Wave number $n$ spawns $4+3n$ enemies, one every 0.8 seconds. Their health is $3+n$ and their speed is $1.4 + 0.08n$ cells per second.
+        \item Every enemy asks Dijkstra for the next cell each time it reaches the centre of a cell, so it reacts to map changes immediately.
+        \item There are three enemy types: normal (red), runner (yellow, 60\% health and 1.7 times speed, every 3rd enemy) and tank (purple, 2.5 times health and 0.7 times speed, every 5th enemy).
+    \end{itemize}
+
+    \item \textbf{Tower Module}
+    \begin{itemize}[nosep]
+        \item Every tower has its own cooldown timer and shoots at the nearest living enemy inside its range.
+    \end{itemize}
+
+    \item \textbf{User Interface Module}
+    \begin{itemize}[nosep]
+        \item Canvas drawing of the grid, path, walls, towers, enemies with health bars, and range preview while hovering.
+        \item Side panel with coins, base HP, wave, path cost, tool buttons, Algorithm View, Speed, Sound and Pause buttons.
+        \item Tutorial popup at the start and a Victory / Game Over screen at the end. The best score is saved in the browser.
+    \end{itemize}
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{Figures/ss_tutorial.png}
+    \caption{Start screen with the ``How to play'' popup}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{Figures/ss_gameplay.png}
+    \caption{Gameplay: the glowing line is the shortest path, orange circles are towers and the shaded cells have higher cost}
+\end{figure}
+
+\section{Algorithm/Logic Module}
+
+\subsection{Graph Model}
+The grid is a weighted graph $G=(V,E)$. Every cell is a vertex. Every pair of neighbouring cells has an edge, and the weight of an edge is the cost of the cell which the enemy \emph{enters}. Walls are not part of the graph because they cannot be entered. All weights are positive (at least 1), so Dijkstra's algorithm always gives the correct minimum cost route.
+
+\subsection{Dijkstra's Algorithm with Min-Heap}
+\begin{enumerate}[nosep]
+    \item Set the distance of every cell to infinity and the distance of the start cell to 0.
+    \item Push the start cell into the min-heap.
+    \item Pop the cell with the smallest distance. If it is older than the best known distance, skip it.
+    \item For each of the four neighbours which is not a wall, calculate the new distance. If it is smaller than the saved distance, update the distance, save the parent cell and push the neighbour into the heap.
+    \item Repeat until the target cell is popped or the heap becomes empty.
+    \item If the target distance is still infinity, no route exists. Otherwise follow the parent cells backward from the target to get the path.
+\end{enumerate}
+The time complexity is $O((V+E)\log V)$. In our game $V=240$ and $E$ is about $4V$, so the path is calculated in a very small time and can be recalculated for every enemy whenever it is needed.
+
+\lstinputlisting[language=C, firstline=66, lastline=88, caption={Dijkstra's algorithm in \texttt{core.c}}]{code/core.c}
+
+\subsection{Why Dijkstra and not BFS?}
+BFS finds the shortest path only when all edges have the same weight. In PathGuard the cells around towers cost more than normal cells, so the graph is weighted and BFS can give a wrong answer. Dijkstra works correctly for any non-negative weights, so we used it.
+
+\subsection{Cost Rebuild and Placement Check}
+\lstinputlisting[language=C, firstline=50, lastline=59, caption={Cost calculation in \texttt{core.c}: walls are blocked, towers raise the cost of neighbouring cells}]{code/core.c}
+
+\lstinputlisting[language=C, firstline=96, lastline=103, caption={A wall is accepted only if Spawn can still reach Base}]{code/core.c}
+
+The same rules are also written in JavaScript for the game. The JavaScript version also checks every active enemy, not only the Spawn.
+
+\lstinputlisting[basicstyle=\ttfamily\scriptsize, caption={Cost rebuild, route check and building rules in the game (JavaScript)}]{code/game_logic.js}
+\newpage
+\subsection{Example Flow: Placing a Wall}
+\begin{itemize}[nosep]
+    \item The player selects the Wall tool and clicks on a cell.
+    \item The game checks that the cell is inside the grid, is not Spawn or Base, is empty, the player has enough coins, and no enemy is standing on it or moving into it.
+    \item The wall is added temporarily and the cost grid is rebuilt.
+    \item Dijkstra runs from Spawn to Base, and then from every active enemy to Base. If any of them has no route, the wall is removed again and an error message is shown.
+    \item Otherwise the coins are reduced, the new shortest path and its cost are calculated and drawn on the screen.
+\end{itemize}
+
+\subsection{Algorithm View}
+When the player turns on \textbf{Algorithm View}, the game shows the cells which Dijkstra visited, in the same order in which they were taken out of the heap. The cells are filled with light blue colour one after another as an animation, and the final shortest path is drawn over them. This helps in understanding how the search spreads from the start towards the target.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{Figures/ss_algorithm_view.png}
+    \caption{Algorithm View: light cells are explored by Dijkstra before the path is found}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{Figures/ss_tower_preview.png}
+    \caption{Tower preview: dashed circle is the shooting range and the shaded square is the area with extra movement cost}
+\end{figure}
+
+% ==================================================
+\chapter{Performance Evaluation}
+
+\section{Introduction}
+After finishing the game we tested the whole project to check whether the rules work correctly, whether Dijkstra gives the real minimum cost path, and whether the game stays stable during a long play. The testing found six important bugs which were fixed. All tests were run again after the fixes.
+
+\section{Testing Environment}
+\begin{itemize}[nosep]
+    \item Browser tests: Python with Playwright and headless Chromium (desktop, tablet and mobile screen sizes, mouse and touch input).
+    \item C tests: gcc compiler with \texttt{-Wall -Wextra}, and also with AddressSanitizer and UndefinedBehaviorSanitizer to find invalid memory access.
+    \item Test files: \texttt{tests/test\_game.py} (42 browser tests) and the test mode of \texttt{core.c} (27 C tests).
+\end{itemize}
+
+\section{Bugs Found and Fixed}
+\begin{longtable}{|L{0.8cm}|L{4.3cm}|L{8.8cm}|}
+\hline
+\rowcolor[gray]{0.85}
+\textbf{No} & \textbf{Bug} & \textbf{Fix} \\
+\hline
+\endhead
+1 & A tower blocked the road, because its cell was marked as a wall. & Walls and towers are stored separately. A tower cell has cost 1 and only raises the cost of its neighbours. \\
+\hline
+2 & A wall could be placed on an enemy. & The game remembers the cell of every enemy and the cell it is moving to, and rejects a wall on both cells. \\
+\hline
+3 & Only the route from Spawn was checked, so an enemy could be trapped. & The route of every active enemy is also checked. If any enemy loses its route, the wall is cancelled. \\
+\hline
+4 & After a reset, the Wall button was not highlighted. & Reset now calls one function which updates the tool value, the button style and the accessibility state together. \\
+\hline
+5 & Restart and Game Over were unstable (the same popup was used for the tutorial and the result). & A separate result screen was made. The end event can happen only once, and every state (enemies, beams, queue, pause, speed) is cleared on restart. \\
+\hline
+6 & \texttt{core.c} used coordinates without checking them. & Bounds checks, Spawn/Base protection, duplicate check, heap capacity check and safe results for unreachable targets were added. \\
+\hline
+\end{longtable}
+
+\section{Test Cases Results}
+
+\subsection{Placement Rules}
+\begin{itemize}[nosep]
+    \item Test Case: place walls and towers, remove them, and try invalid placements.
+    \item Expected Result: valid placements work; Spawn, Base, used cells, enemy cells and route-blocking walls are rejected with a clear message.
+    \item Observed Result: all cases behaved as expected. A rejected wall always restored the previous map.
+\end{itemize}
+
+\subsection{Dijkstra Correctness}
+\begin{itemize}[nosep]
+    \item Test Case: create 300 random maps with random walls and towers. Compare the cost of our Dijkstra with an independent Bellman-Ford calculation, and check that every path is connected, avoids walls and its cell costs add up to the reported cost.
+    \item Expected Result: costs are always equal and all paths are valid.
+    \item Observed Result: no difference was found in any of the 300 maps. The same fixed examples also gave the same costs in C and JavaScript (19 on an open grid and 25 with one gap in a wall).
+\end{itemize}
+
+\subsection{Waves, Game Over and Restart}
+\begin{itemize}[nosep]
+    \item Test Case: play waves with and without defence, lose all HP, restart, and finish all eight waves.
+    \item Expected Result: reward is given once per wave, Game Over and Victory screens appear only once, and a new game starts without refreshing the page.
+    \item Observed Result: all passed. No enemy got stuck during a long wave test.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Figures/ss_gameover.png}
+    \caption{Game Over screen}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{Figures/ss_victory.png}
+    \caption{Victory screen after clearing all 8 waves}
+\end{figure}
+
+\subsection{Mobile and Responsive Design}
+\begin{itemize}[nosep]
+    \item Test Case: open the game at 375$\times$667, 768$\times$1024 and 320$\times$568 screen sizes and tap on the grid.
+    \item Expected Result: the touch tap places a wall on the tapped cell and the page does not scroll sideways.
+    \item Observed Result: passed on all three sizes.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[height=0.4\textheight]{Figures/ss_mobile.png}
+    \caption{PathGuard on a mobile screen}
+\end{figure}
+
+\subsection{Performance Metrics}
+\renewcommand{\arraystretch}{1.4}
+\begin{center}
+\small
+\begin{tabular}{|L{5.0cm}|L{2.8cm}|L{6.2cm}|}
+\hline
+\rowcolor[gray]{0.85}
+\textbf{Test group} & \textbf{Result} & \textbf{Remarks} \\
+\hline
+Browser tests (Chromium) & 42 / 42 passed & Placement, waves, reset, keyboard, storage, touch \\
+\hline
+C tests (\texttt{core.c}) & 27 / 27 passed & Also clean with AddressSanitizer and UBSan \\
+\hline
+Dijkstra vs Bellman-Ford & 300 / 300 equal & Random maps with walls and towers \\
+\hline
+JavaScript runtime errors & 0 & Checked during the whole browser session \\
+\hline
+Grid size / complexity & $V=240$ & $O((V+E)\log V)$ per path calculation \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsection{Analysis}
+\textbf{Strengths:}
+\begin{itemize}[nosep]
+    \item The shortest path is always correct and is updated immediately after every change of the map.
+    \item The player cannot block the whole route or trap an enemy, so a wave can never get stuck.
+    \item The algorithm is visible to the user through the path line and the Algorithm View.
+    \item The game works on desktop and mobile and needs only one HTML file.
+    \item The core logic was tested in two ways: in C and inside the real game.
+\end{itemize}
+
+\textbf{Weaknesses:}
+\begin{itemize}[nosep]
+    \item The playable game uses JavaScript. The C code has the same rules but is not yet compiled to WebAssembly, so the game does not run the C code directly.
+    \item The tests were run in a headless browser; they were not tested on a real phone, and Safari and Firefox were not tested.
+    \item Game balance (difficulty) was tested with a strong tower layout in the automatic test. More human play testing is needed.
+    \item There is only one map, and the sound effects are simple.
+\end{itemize}
+
+\subsection{Conclusion}
+The tests show that PathGuard works correctly and is stable. Dijkstra's algorithm with a binary min-heap gives the minimum cost path in every test, the placement rules protect the game from invalid states, and the game can be restarted and finished without errors.
+
+% ==================================================
+\chapter{Conclusion}
+
+\section{Discussion}
+In this project we built PathGuard, an interactive tower defense game in which the main game mechanic is Dijkstra's shortest path algorithm. The player changes the weights of the graph by placing walls and towers, and the enemies find a new cheapest path every time. We also made a C implementation of the graph, min-heap, Dijkstra and placement rules, and tested the full game with automatic tests.
+
+We faced several challenges during the work. The first was to make the tower cost model correct without blocking the road. The second was to make sure that no enemy can be trapped when the map changes while enemies are moving between two cells. The third was to keep the C code and the JavaScript code logically the same. Testing also helped us to find hidden bugs, such as wrong button state after reset and missing input checks in the C code. This project helped us to understand weighted graphs, priority queues, and the importance of testing very clearly.
+
+The project meets its main objectives:
+\begin{itemize}[nosep]
+    \item Using Dijkstra's algorithm with a min-heap as the real mechanic of a game.
+    \item Preventing invalid moves such as blocking the whole route or trapping an enemy.
+    \item Showing the algorithm visually with the Algorithm View.
+    \item Providing a responsive interface for desktop and mobile.
+    \item Testing the C code and the complete game.
+\end{itemize}
+
+\section{Limitations}
+\begin{enumerate}[nosep]
+    \item \textbf{Single map:} the grid size, spawn and base positions are fixed.
+    \item \textbf{C code is not used directly in the browser:} the game runs the JavaScript version of the same logic.
+    \item \textbf{Limited platform testing:} the tests were done in headless Chromium only.
+    \item \textbf{Simple balance:} difficulty is not adjustable by the player.
+    \item \textbf{Simple graphics and sound:} effects are basic.
+\end{enumerate}
+
+\section{Scope of Future Work}
+\begin{itemize}[nosep]
+    \item Compile \texttt{core.c} to WebAssembly so the browser runs the C code directly.
+    \item Add more maps, difficulty levels and different tower types.
+    \item Add A* search and show a comparison with Dijkstra in the Algorithm View.
+    \item Add an online leaderboard and saved game progress.
+    \item Test on more real devices and browsers.
+\end{itemize}
+
+% ==================================================
+\chapter{References}
+\begin{enumerate}
+       \item Github link : \url{https://annicsegub.github.io/PathGuard/}
+    \item Cormen, T. H., Leiserson, C. E., Rivest, R. L., \& Stein, C. \textit{Introduction to Algorithms}. MIT Press -- chapters on Shortest Paths (Dijkstra's algorithm) and Heaps.
+    \item Russell, S., \& Norvig, P. \textit{Artificial Intelligence: A Modern Approach}. Pearson Education -- search algorithms and path finding.
+    \item MDN Web Docs -- Canvas API and JavaScript reference: \url{https://developer.mozilla.org/}
+    \item Playwright documentation (browser testing): \url{https://playwright.dev/}
+    \item GCC and AddressSanitizer documentation: \url{https://gcc.gnu.org/}
+    \item Course Lab Manual -- Algorithm Lab, Department of CSE, Green University of Bangladesh.
+\end{enumerate}
+
+\end{document}

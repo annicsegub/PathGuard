@@ -1,0 +1,44 @@
+PASS  Place a Wall
+PASS  Place a Tower: cell stays traversable (cost 1, not a wall)
+PASS  Tower raises neighbour cost by 3
+PASS  Route still exists through the tower cell
+PASS  Tower placement recalculated the path cost
+PASS  Remove a Tower
+PASS  Remove on an empty cell is rejected
+PASS  Remove a Wall
+PASS  Wall on Spawn rejected
+PASS  Wall on Base rejected, no coins lost
+PASS  Tower on Spawn rejected
+PASS  Duplicate placement rejected
+PASS  Wall on an enemy cell / its next cell rejected
+PASS  Rejection message shown
+PASS  Block the entire route rejected
+PASS  Rejected wall restored previous state (11 walls... gap stays)
+PASS  Block an active enemy's route rejected
+PASS  Dijkstra equals Bellman-Ford on 300 random grids; paths are valid and sum to the cost
+PASS  JS matches the C fixtures (open grid 19, wall with gap 25)
+PASS  Explored cells recorded and include the whole path
+PASS  Reset restores all game state
+PASS  Reset: Wall button active, Tower/Remove inactive, speed label reset
+PASS  Lose all Base HP: Game Over appears once
+PASS  Restart after Game Over starts a new game without refresh
+PASS  Duplicate wave start prevented
+PASS  Complete a Wave: wave ends, 8 towers placed by clicks
+PASS  Wave reward granted once (coins stable afterwards)
+PASS  Complete all 8 Waves: Victory screen appears
+PASS  Best score stored
+PASS  No duplicate end event after victory
+PASS  Keys ignored while an overlay is open
+PASS  Keyboard shortcuts work (2 = Tower, Space = start wave)
+PASS  P pauses
+PASS  Not enough coins rejected
+PASS  No enemy gets stuck during a wave
+PASS  localStorage failure handled (game still ends cleanly)
+PASS  Sound and Speed toggles
+PASS  requestAnimationFrame loop keeps running
+PASS  Mobile 375x667: tap places a wall at the tapped cell, no horizontal overflow
+PASS  Tablet 768x1024: tap places a wall at the tapped cell, no horizontal overflow
+PASS  Small 320x568: tap places a wall at the tapped cell, no horizontal overflow
+PASS  No JavaScript runtime errors in the main session
+
+42/42 browser tests passed

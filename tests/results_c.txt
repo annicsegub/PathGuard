@@ -1,0 +1,29 @@
+PASS  open grid cost is 19
+PASS  wall on open cell accepted
+PASS  duplicate wall rejected
+PASS  wall on spawn rejected
+PASS  wall on base rejected
+PASS  x = -1 rejected
+PASS  x = W rejected
+PASS  y = H rejected
+PASS  invalid base coords rejected
+PASS  invalid spawn coords rejected
+PASS  dijkstra invalid target gives INF
+PASS  dijkstra invalid source gives INF
+PASS  wall with gap at y=2 gives cost 25
+PASS  sealing the last gap rejected
+PASS  rejected wall left no trace
+PASS  tower on the road accepted
+PASS  tower cell stays traversable (cost 1)
+PASS  neighbour of tower costs 4
+PASS  far cell unaffected
+PASS  route through tower still exists
+PASS  tower raised the path cost
+PASS  remove tower works
+PASS  remove empty cell rejected
+PASS  remove out of bounds rejected
+PASS  cost back to 19 after removal
+PASS  unreachable base returns INF safely
+PASS  heap never exceeded capacity
+
+27/27 tests passed
