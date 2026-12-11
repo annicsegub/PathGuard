@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PathGuard</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1322;--panel:#161f36;--line:#25315a;--cy:#3de0ff;--am:#ffb347;--co:#ff5d73;--mi:#5df2a8;--tx:#e8eeff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1b2a55,var(--bg));color:var(--tx);font:15px/1.5 Inter,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12px;overflow-x:hidden}
+h1{font:700 clamp(26px,6vw,34px) 'Chakra Petch',sans-serif;margin:0;color:var(--cy);text-shadow:0 0 18px #3de0ff66}
+.sub{color:#9fb0e0;margin:0 0 10px;text-align:center}
+.wrap{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;width:100%;max-width:1120px}
+.board{flex:1 1 560px;min-width:0}
+canvas{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line);background:#0a1020;cursor:crosshair;touch-action:manipulation;box-shadow:0 0 40px #3de0ff14}
+.side{flex:0 0 250px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:#0d1530;border-radius:8px;padding:6px 10px;font-family:'Chakra Petch',sans-serif}
+.stat b{display:block;font-size:20px}
+.tools{display:flex;flex-direction:column;gap:10px}
+button{font:600 14px Inter,sans-serif;color:var(--tx);background:#202c4f;border:1px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;text-align:left;min-height:42px}
+button:hover{border-color:var(--cy)} button:focus-visible{outline:2px solid var(--cy)}
+button.on{background:#0f3a4a;border-color:var(--cy);box-shadow:inset 3px 0 0 var(--cy)}
+button.go{background:var(--cy);color:#04202a;text-align:center;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+small{color:#9fb0e0;display:block;font-weight:400}
+.row2{display:flex;gap:8px}.row2 button{flex:1;text-align:center;padding:8px 2px;font-size:12px;white-space:nowrap}
+#toast{min-height:22px;color:var(--am);font-weight:600}#toast.err{color:var(--co)}#toast.ok{color:var(--mi)}
+.leg{font-size:12.5px;color:#9fb0e0;line-height:1.8}.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 6px}#best{color:#9fb0e0;font-size:13px}
+.ov{position:fixed;inset:0;background:#050912dd;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.card{background:var(--panel);border:1px solid var(--cy);border-radius:12px;max-width:460px;width:100%;padding:22px;max-height:92vh;overflow:auto}
+.card h2{font:700 26px 'Chakra Petch',sans-serif;margin:0 0 8px;color:var(--cy)} .card li{margin:6px 0}
+.card h2.win{color:var(--mi)}.card h2.lose{color:var(--co)}
+#res .card{text-align:center}#rb{font-size:17px;margin:10px 0 16px}
+footer{margin-top:14px;color:#9fb0e0;text-align:center;font-size:13px}footer b{color:var(--tx)}
+@media(max-width:700px){.side{flex:1 1 100%}.tools{display:grid;grid-template-columns:repeat(3,1fr)}.tools small{display:none}}
+</style></head><body>
+<h1>PathGuard</h1>
+<p class="sub">Shape the maze. Dijkstra finds the way. Stop every enemy before it reaches your base.</p>
+<div class="wrap">
+ <div class="board"><canvas id="c" width="800" height="480" aria-label="Game board. Tap a cell to build."></canvas></div>
+ <div class="side">
+  <div class="stats">
+   <div class="stat">Coins<b id="coins">0</b></div><div class="stat">Base HP<b id="hp">0</b></div>
+   <div class="stat">Wave<b id="wave">0/8</b></div><div class="stat">Path cost<b id="pc">0</b></div>
+  </div>
+  <div class="tools">
+   <button id="t1" class="on">Wall <small>$5 · blocks a cell</small></button>
+   <button id="t2">Tower <small>$20 · shoots, raises nearby cost</small></button>
+   <button id="t3">Remove <small>free · clear a cell</small></button>
+  </div>
+  <button id="av">Algorithm view: off <small>watch Dijkstra explore</small></button>
+  <div class="row2"><button id="sp">Speed 1x</button><button id="mu">Sound on</button><button id="pa">Pause</button></div>
+  <button id="go" class="go">Start wave</button>
+  <div id="toast" role="status"></div><div id="best"></div>
+  <div class="leg"><i style="background:#5df2a8"></i>Spawn<i style="background:#b48cff"></i>Base<i style="background:#ff5d73"></i>Enemy<i style="background:#ffd166"></i>Runner<i style="background:#c77dff"></i>Tank<br>Dashed circle = tower range. Shaded cells = extra path cost.<br>Keys: 1 2 3 tools, A view, Space wave, P pause</div>
+ </div>
+</div>
+<footer>Made by <b>Most Anni Akther</b> · ID: 223002124 · Department of CSE · Final Semester</footer>
+<div class="ov" id="ov"><div class="card"><h2>How to play</h2><ol>
+<li>Enemies enter on the left (green) and walk to your base on the right (violet).</li>
+<li>Each enemy uses <b>Dijkstra's algorithm</b> to pick the cheapest route.</li>
+<li>Walls close cells. Towers shoot, and the cells around them cost more, so enemies detour and stay longer under fire.</li>
+<li>You can't seal the route completely. Yellow runners are fast, purple tanks are tough.</li></ol>
+<button class="go" id="ok" style="width:100%">Start playing</button></div></div>
+<div class="ov" id="res"><div class="card"><h2 id="rt"></h2><div id="rb"></div><button class="go" id="again" style="width:100%">Play again</button></div></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const W=20,H=12,C=40,INF=1e9,WALL=999,SP=[0,5],BS=[19,5],RANGE=3.2,MAXW=8,WALL_PRICE=5,TOWER_PRICE=20,NEAR_COST=3;
+const cv=$('c'),g=cv.getContext('2d');
+let walls,tower,cost,coins,hp,wave,cleared,tool,enemies,beams,floats,queue,running,over,paused,order,reveal,path,last,flash,hover,toastT,AC;
+let speed=1,sound=true,algoView=false,hi=0;
+try{hi=+localStorage.getItem('pg_best')||0}catch(e){}
+const grid=v=>Array.from({length:H},()=>Array(W).fill(v));
+const inGrid=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+const isEnd=(x,y)=>(x==SP[0]&&y==SP[1])||(x==BS[0]&&y==BS[1]);
+const towerAt=(x,y)=>tower.findIndex(t=>t[0]==x&&t[1]==y);
+const overlayOpen=()=>$('ov').style.display=='flex'||$('res').style.display=='flex';
+
+function beep(f,d,t,v){if(!sound)return;try{AC=AC||new AudioContext();if(AC.state=='suspended')AC.resume();const o=AC.createOscillator(),n=AC.createGain();o.type=t||'square';o.frequency.value=f;n.gain.value=v||.04;o.connect(n);n.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function toast(m,kind){const el=$('toast');el.textContent=m;el.className=kind||'';clearTimeout(toastT);if(m)toastT=setTimeout(()=>{el.textContent=''},3500)}
+function fail(m,x,y){toast(m,'err');beep(160,.15,'sawtooth');flash={x,y,t:.5};return false}
+
+/* ---- Binary min-heap and Dijkstra (same logic as core.c) ---- */
+function Heap(){const a=[];return{n:()=>a.length,push(v){let i=a.push(v)-1;while(i&&a[(i-1)>>1][0]>v[0]){a[i]=a[(i-1)>>1];i=(i-1)>>1}a[i]=v},
+pop(){const r=a[0],l=a.pop();if(a.length){let i=0;for(;;){let c=2*i+1;if(c>=a.length)break;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[c][0]>=l[0])break;a[i]=a[c];i=c}a[i]=l}return r}}}
+function dijkstra(sx,sy,tx,ty,rec){
+ const d=grid(INF),p=new Array(W*H),h=Heap(),vis=[];
+ if(!inGrid(sx,sy)||!inGrid(tx,ty)||cost[sy][sx]>=WALL)return{cost:INF,path:[],vis};
+ d[sy][sx]=0;h.push([0,sx,sy]);
+ while(h.n()){const[dd,x,y]=h.pop();if(dd>d[y][x])continue;if(rec)vis.push([x,y]);if(x==tx&&y==ty)break;
+  for(const[ax,ay]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+ax,ny=y+ay;if(!inGrid(nx,ny)||cost[ny][nx]>=WALL)continue;
+   const nd=dd+cost[ny][nx];if(nd<d[ny][nx]){d[ny][nx]=nd;p[ny*W+nx]=[x,y];h.push([nd,nx,ny])}}}
+ const pts=[];if(d[ty][tx]<INF){let c=[tx,ty];while(c[0]!=sx||c[1]!=sy){pts.push(c);c=p[c[1]*W+c[0]]}pts.push([sx,sy]);pts.reverse()}
+ return{cost:d[ty][tx],path:pts,vis};
+}
+/* Walls are impassable. A tower cell costs 1; its 8 neighbours cost +3 per tower. */
+function rebuild(){
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)cost[y][x]=walls[y][x]?WALL:1;
+ for(const t of tower)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=t[0]+dx,y=t[1]+dy;if((dx||dy)&&inGrid(x,y)&&!walls[y][x])cost[y][x]+=NEAR_COST}
+}
+function recalc(){const r=dijkstra(SP[0],SP[1],BS[0],BS[1],true);path=r.path;order=r.vis;reveal=0;$('pc').textContent=r.cost>=INF?'-':r.cost}
+const nextStep=(x,y)=>dijkstra(x,y,BS[0],BS[1]).path[1]||null;
+
+/* ---- Placement rules ---- */
+const enemyOn=(x,y)=>enemies.some(e=>!e.dead&&((e.cx==x&&e.cy==y)||(e.nx==x&&e.ny==y)));
+function routesProblem(){
+ if(dijkstra(SP[0],SP[1],BS[0],BS[1]).cost>=INF)return 'route';
+ for(const e of enemies){if(e.dead)continue;const sx=e.nx!==null?e.nx:e.cx,sy=e.nx!==null?e.ny:e.cy;if(dijkstra(sx,sy,BS[0],BS[1]).cost>=INF)return 'enemy'}
+ return '';
+}
+function build(x,y){
+ if(!inGrid(x,y))return false;
+ if(tool==3){
+  if(isEnd(x,y))return fail('Spawn and Base cannot be changed.',x,y);
+  if(walls[y][x])walls[y][x]=0;else if(towerAt(x,y)>=0)tower.splice(towerAt(x,y),1);else return fail('Nothing to remove here.',x,y);
+  rebuild();recalc();toast('Removed.','ok');beep(400,.06);return true;
+ }
+ if(isEnd(x,y))return fail('Spawn and Base cells are protected.',x,y);
+ if(walls[y][x]||towerAt(x,y)>=0)return fail('That cell is already used.',x,y);
+ const price=tool==1?WALL_PRICE:TOWER_PRICE;
+ if(coins<price)return fail('Not enough coins ($'+price+' needed).',x,y);
+ if(tool==1){
+  if(enemyOn(x,y))return fail('An enemy is on or heading to that cell.',x,y);
+  walls[y][x]=1;rebuild();const bad=routesProblem();
+  if(bad){walls[y][x]=0;rebuild();return fail(bad=='route'?"Can't block the whole route. Leave a gap.":'That wall would trap an enemy.',x,y)}
+  toast('Wall placed.','ok');
+ }else{tower.push([x,y,0]);rebuild();toast('Tower placed. Dashed circle = range.','ok')}
+ coins-=price;beep(520,.08);recalc();ui();return true;
+}
+
+/* ---- Waves and enemies ---- */
+function startWave(){
+ if(over||running||paused||overlayOpen())return false;
+ wave++;queue=[];for(let i=0;i<4+3*wave;i++)queue.push(i*.8);
+ Object.assign(queue,{t:0,k:0,hp:3+wave,sp:1.4+.08*wave});running=true;toast('Wave '+wave+' incoming');ui();return true;
+}
+function spawn(){
+ const k=queue.k++,tp=k%5==4?2:k%3==2?1:0,h=Math.round(queue.hp*[1,.6,2.5][tp]);
+ enemies.push({x:SP[0],y:SP[1],cx:SP[0],cy:SP[1],nx:null,ny:null,hp:h,max:h,sp:queue.sp*[1,1.7,.7][tp],r:[9,7,13][tp],c:['#ff5d73','#ffd166','#c77dff'][tp],stuck:0,dead:false});
+}
+function update(dt){
+ if(running){queue.t+=dt;while(queue.length&&queue[0]<=queue.t){queue.shift();spawn()}}
+ for(const e of enemies){
+  if(e.dead)continue;
+  if(e.nx===null){const n=nextStep(e.cx,e.cy);if(!n){e.stuck+=dt;if(e.stuck>3){e.dead=true;hp--;ui()}continue}e.stuck=0;e.nx=n[0];e.ny=n[1]}
+  const dx=e.nx-e.x,dy=e.ny-e.y,d=Math.hypot(dx,dy),mv=e.sp*dt;
+  if(d<=mv){e.x=e.cx=e.nx;e.y=e.cy=e.ny;e.nx=e.ny=null;
+   if(e.cx==BS[0]&&e.cy==BS[1]){e.dead=true;hp--;beep(120,.25,'sawtooth',.06);toast('An enemy reached the base!','err');ui()}}
+  else{e.x+=dx/d*mv;e.y+=dy/d*mv}}
+ if(hp<=0){end(false);return}
+ beams=beams.filter(b=>(b.t-=dt)>0);floats.forEach(f=>f.t-=dt);floats=floats.filter(f=>f.t>0);if(flash&&(flash.t-=dt)<=0)flash=null;
+ for(const t of tower){t[2]-=dt;if(t[2]>0)continue;let tgt=null,bd=RANGE;
+  for(const e of enemies){if(e.dead)continue;const d=Math.hypot(e.x-t[0],e.y-t[1]);if(d<=bd){bd=d;tgt=e}}
+  if(tgt){tgt.hp--;t[2]=.55;beams.push({a:t,b:tgt,t:.1});beep(900,.03,'square',.012);
+   if(tgt.hp<=0){tgt.dead=true;coins+=3;floats.push({x:tgt.x,y:tgt.y,t:.8,s:'+$3'});beep(660,.07);ui()}}}
+ enemies=enemies.filter(e=>!e.dead);
+ if(running&&!queue.length&&!enemies.length){running=false;cleared=wave;coins+=10;beep(780,.25);
+  if(wave>=MAXW){end(true);return}toast('Wave '+wave+' cleared. +$10','ok');ui()}
+ if(algoView&&order&&reveal<order.length)reveal+=order.length*dt/1.5;
+}
+function end(win){
+ if(over)return;over=true;running=false;paused=false;hi=Math.max(hi,cleared);
+ try{localStorage.setItem('pg_best',hi)}catch(e){}
+ $('rt').textContent=win?'Victory! Base defended':'Base destroyed';$('rt').className=win?'win':'lose';
+ $('rb').innerHTML='Waves cleared: <b>'+cleared+'/'+MAXW+'</b><br>Best: <b>'+hi+'/'+MAXW+'</b>'+(win?'':'<br><small>Try a longer, winding maze.</small>');
+ $('res').style.display='flex';beep(win?880:100,.4,win?'square':'sawtooth',.06);ui();
+}
+function reset(){
+ walls=grid(0);tower=[];cost=grid(1);rebuild();coins=60;hp=10;wave=0;cleared=0;enemies=[];beams=[];floats=[];queue=[];
+ running=false;over=false;paused=false;speed=1;flash=null;hover=null;last=performance.now();
+ $('sp').textContent='Speed 1x';$('res').style.display='none';pick(1);toast('');recalc();ui();
+}
+function ui(){
+ $('coins').textContent=coins;$('hp').textContent=hp;$('wave').textContent=wave+'/'+MAXW;
+ $('go').disabled=running||over;$('go').textContent=running?'Wave in progress':'Start wave '+Math.min(wave+1,MAXW)+' ('+(7+3*wave)+' enemies)';
+ $('best').textContent='Best: '+hi+'/'+MAXW+' waves cleared';$('pa').textContent=paused?'Resume':'Pause';
+}
+function pick(n){tool=n;for(let i=1;i<=3;i++){$('t'+i).classList.toggle('on',i==n);$('t'+i).setAttribute('aria-pressed',i==n)}}
+
+/* ---- Drawing ---- */
+function draw(){
+ g.clearRect(0,0,800,480);g.strokeStyle='#18244a';g.lineWidth=1;
+ for(let i=0;i<=W;i++){g.beginPath();g.moveTo(i*C,0);g.lineTo(i*C,480);g.stroke()}
+ for(let i=0;i<=H;i++){g.beginPath();g.moveTo(0,i*C);g.lineTo(800,i*C);g.stroke()}
+ if(algoView)for(let i=0;i<Math.min(reveal,order.length);i++){g.fillStyle='rgba(61,224,255,'+(.10+.15*(1-i/order.length))+')';g.fillRect(order[i][0]*C+2,order[i][1]*C+2,C-4,C-4)}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  if(cost[y][x]>1&&cost[y][x]<WALL){g.fillStyle='rgba(255,179,71,'+Math.min(.5,(cost[y][x]-1)*.07)+')';g.fillRect(x*C,y*C,C,C)}
+  if(walls[y][x]){g.fillStyle='#3a4a7c';g.fillRect(x*C+3,y*C+3,C-6,C-6)}}
+ if(path.length){g.strokeStyle='#3de0ff';g.lineWidth=4;g.shadowColor='#3de0ff';g.shadowBlur=14;g.beginPath();path.forEach((p,i)=>g[i?'lineTo':'moveTo'](p[0]*C+20,p[1]*C+20));g.stroke();g.shadowBlur=0}
+ tower.forEach(t=>{g.strokeStyle='rgba(255,179,71,.14)';g.lineWidth=1;g.beginPath();g.arc(t[0]*C+20,t[1]*C+20,RANGE*C,0,7);g.stroke();
+  g.fillStyle='#ffb347';g.beginPath();g.arc(t[0]*C+20,t[1]*C+20,13,0,7);g.fill();g.fillStyle='#0d1322';g.fillRect(t[0]*C+15,t[1]*C+15,10,10)});
+ g.fillStyle='#5df2a8';g.fillRect(SP[0]*C+4,SP[1]*C+4,C-8,C-8);g.fillStyle='#b48cff';g.fillRect(BS[0]*C+4,BS[1]*C+4,C-8,C-8);
+ g.fillStyle='#0d1322';g.font='700 18px sans-serif';g.textAlign='center';g.fillText('S',SP[0]*C+20,SP[1]*C+26);g.fillText('B',BS[0]*C+20,BS[1]*C+26);
+ g.strokeStyle='#ffb347';g.lineWidth=2;beams.forEach(b=>{g.beginPath();g.moveTo(b.a[0]*C+20,b.a[1]*C+20);g.lineTo(b.b.x*C+20,b.b.y*C+20);g.stroke()});
+ enemies.forEach(e=>{g.fillStyle=e.c;g.beginPath();g.arc(e.x*C+20,e.y*C+20,e.r,0,7);g.fill();
+  const f=e.hp/e.max;g.fillStyle='#000';g.fillRect(e.x*C+4,e.y*C+3,32,7);g.fillStyle=f>.5?'#5df2a8':f>.25?'#ffb347':'#ff5d73';g.fillRect(e.x*C+5,e.y*C+4,30*f,5)});
+ if(hover&&!over&&inGrid(hover[0],hover[1])){const[x,y]=hover,used=isEnd(x,y)||(tool!=3&&(walls[y][x]||towerAt(x,y)>=0)),ok=tool==3?(walls[y][x]||towerAt(x,y)>=0):!used;
+  if(tool==2&&ok){g.fillStyle='rgba(255,179,71,.16)';g.fillRect((x-1)*C,(y-1)*C,3*C,3*C);g.setLineDash([6,6]);g.strokeStyle='#ffb347cc';g.lineWidth=2;g.beginPath();g.arc(x*C+20,y*C+20,RANGE*C,0,7);g.stroke();g.setLineDash([])}
+  g.strokeStyle=ok?'#5df2a8':'#ff5d73';g.lineWidth=3;g.strokeRect(x*C+2,y*C+2,C-4,C-4)}
+ if(flash){g.fillStyle='rgba(255,93,115,'+flash.t+')';g.fillRect(flash.x*C,flash.y*C,C,C)}
+ g.font='700 18px sans-serif';g.textAlign='center';floats.forEach(f=>{g.fillStyle='rgba(255,209,102,'+Math.min(1,f.t*2)+')';g.fillText(f.s,f.x*C+20,f.y*C+8-(.8-f.t)*30)});
+ if(paused){g.fillStyle='rgba(5,9,18,.6)';g.fillRect(0,0,800,480);g.fillStyle='#e8eeff';g.font='700 44px sans-serif';g.fillText('PAUSED',400,250)}
+}
+function loop(t){
+ const dt=Math.min(.05,(t-last)/1000);last=t;
+ try{if(!over&&!paused&&!overlayOpen())update(dt*speed);draw()}catch(err){console.error(err)}
+ requestAnimationFrame(loop);
+}
+
+/* ---- Input ---- */
+function cellAt(e){const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);return inGrid(x,y)?[x,y]:null}
+cv.addEventListener('click',e=>{if(over||overlayOpen())return;const c=cellAt(e);hover=c;if(c)build(c[0],c[1])});
+cv.addEventListener('mousemove',e=>{hover=cellAt(e)});cv.addEventListener('mouseleave',()=>{hover=null});
+[1,2,3].forEach(i=>$('t'+i).onclick=()=>pick(i));
+$('av').onclick=()=>{algoView=!algoView;$('av').firstChild.textContent='Algorithm view: '+(algoView?'on':'off');reveal=0};
+$('sp').onclick=()=>{speed=speed==1?2:1;$('sp').textContent='Speed '+speed+'x'};
+$('mu').onclick=()=>{sound=!sound;$('mu').textContent='Sound '+(sound?'on':'off')};
+$('pa').onclick=()=>{if(over)return;paused=!paused;ui()};
+$('go').onclick=startWave;
+$('ok').onclick=()=>{$('ov').style.display='none';last=performance.now()};
+$('again').onclick=reset;
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||overlayOpen())return;const k=e.key.toLowerCase();
+ if(/^[123]$/.test(k))pick(+k);else if(k=='a')$('av').click();else if(k==' '){e.preventDefault();document.activeElement.blur();startWave()}else if(k=='p')$('pa').click();
+});
+reset();$('ov').style.display='flex';requestAnimationFrame(loop);
+</script></body></html>
