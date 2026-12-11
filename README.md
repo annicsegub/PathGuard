@@ -1,4 +1,5 @@
 # PathGuard
+**Play online:** https://annicsegub.github.io/PathGuard/
 
 **A tower defense game where the enemies find their way with Dijkstra's shortest path algorithm.**
 
