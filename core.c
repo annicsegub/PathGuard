@@ -1,8 +1,4 @@
-/* PathGuard core logic in C: grid graph, binary min-heap, Dijkstra, safe placement rules.
-   Same rules as index.html: walls are impassable, a tower cell costs 1 and
-   its 8 neighbours cost +3 per tower, and the Spawn and Base cells are protected.
-   Test : gcc -Wall -Wextra -DTEST core.c -o t && ./t
-   Web  : emcc core.c -O2 -o core.js (optional) */
+
 #include <stdio.h>
 #define W 20
 #define H 12
